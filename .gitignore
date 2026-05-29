@@ -1,5 +1,10 @@
-.vercel
 node_modules/
 .next/
 .vercel/
 .env
+.env.local
+.env.*.local
+dist/
+build/
+coverage/
+.DS_Store
