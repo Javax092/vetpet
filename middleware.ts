@@ -1,0 +1,68 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+import { verifySessionJwt } from "@/server/auth/token";
+
+const publicRoutes = ["/login", "/cadastro", "/recuperar-senha"];
+const onboardingRoute = "/create-workspace";
+const SESSION_COOKIE = "vetflow_session";
+
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  if (pathname.startsWith("/api/webhooks/whatsapp")) {
+    return NextResponse.next();
+  }
+
+  if (pathname === "/admin") {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
+  }
+
+  const rawCookie = request.cookies.get(SESSION_COOKIE)?.value;
+  const sessionToken = rawCookie?.split(".").slice(1).join(".") ?? null;
+
+  let hasSession = false;
+  let hasBusiness = false;
+  if (sessionToken) {
+    try {
+      const payload = await verifySessionJwt(sessionToken);
+      hasSession = true;
+      hasBusiness = typeof payload.bid === "string" && payload.bid.length > 0;
+    } catch {
+      hasSession = false;
+      hasBusiness = false;
+    }
+  }
+
+  if (publicRoutes.some((route) => pathname.startsWith(route))) {
+    if (hasSession) {
+      return NextResponse.redirect(new URL(hasBusiness ? "/dashboard" : onboardingRoute, request.url));
+    }
+    return NextResponse.next();
+  }
+
+  if (pathname.startsWith(onboardingRoute)) {
+    if (!hasSession) {
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
+
+    if (hasBusiness) {
+      return NextResponse.redirect(new URL("/dashboard", request.url));
+    }
+
+    return NextResponse.next();
+  }
+
+  if (!hasSession) {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  if (!hasBusiness) {
+    return NextResponse.redirect(new URL(onboardingRoute, request.url));
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"]
+};

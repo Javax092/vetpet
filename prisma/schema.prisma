@@ -1,0 +1,371 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  ATTENDANT
+  PROFESSIONAL
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  IN_PROGRESS
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+  RESCHEDULED
+}
+
+enum ServiceStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum ProfessionalStatus {
+  ACTIVE
+  OFFLINE
+  VACATION
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+enum ReminderType {
+  H24
+  H2
+  H1
+  POST_VISIT
+  BIRTHDAY
+  VACCINE
+  RETURN
+}
+
+enum ReminderStatus {
+  PENDING
+  SCHEDULED
+  SENT
+  SKIPPED
+  FAILED
+  DISABLED
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  RUNNING
+  PAUSED
+  COMPLETED
+}
+
+enum AILogType {
+  INTENT
+  SCHEDULING
+  ESCALATION
+  SUMMARY
+}
+
+model Business {
+  id                  String           @id @default(cuid())
+  name                String
+  slug                String           @unique
+  whatsappPhone       String?
+  timezone            String           @default("America/Sao_Paulo")
+  primaryColor        String           @default("#143C8C")
+  accentColor         String           @default("#2FA772")
+  opensAt             String           @default("08:00")
+  closesAt            String           @default("18:00")
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  users               User[]
+  sessions            Session[]
+  customers           Customer[]
+  pets                Pet[]
+  professionals       Professional[]
+  services            Service[]
+  appointments        Appointment[]
+  conversations       Conversation[]
+  reminders           Reminder[]
+  reminderSettings    ReminderSettings?
+  campaigns           Campaign[]
+  aiLogs              AILog[]
+  whatsappLogs        WhatsAppLog[]
+  webhookCredentials  WebhookCredential?
+}
+
+model User {
+  id             String    @id @default(cuid())
+  businessId     String
+  business       Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  fullName       String
+  email          String    @unique
+  phone          String?
+  passwordHash   String
+  role           UserRole
+  isActive       Boolean   @default(true)
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  sessions       Session[]
+}
+
+model Session {
+  id            String    @id @default(cuid())
+  businessId    String
+  business      Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash     String    @unique
+  expiresAt     DateTime
+  userAgent     String?
+  ipAddress     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId, expiresAt])
+  @@index([businessId, expiresAt])
+}
+
+model Customer {
+  id             String          @id @default(cuid())
+  businessId     String
+  business       Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  fullName       String
+  phone          String
+  email          String?
+  notes          String?
+  address        String?
+  city           String?
+  state          String?
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  pets           Pet[]
+  conversations  Conversation[]
+  appointments   Appointment[]
+
+  @@index([businessId, fullName])
+}
+
+model Pet {
+  id                String          @id @default(cuid())
+  businessId        String
+  business          Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customerId        String
+  customer          Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name              String
+  species           String
+  breed             String?
+  ageYears          Int?
+  weightKg          Decimal?        @db.Decimal(6, 2)
+  sex               String?
+  medicalNotes      String?
+  allergies         String?
+  vaccines          Json?
+  photoUrl          String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  appointments      Appointment[]
+
+  @@index([businessId, name])
+}
+
+model Professional {
+  id                String              @id @default(cuid())
+  businessId        String
+  business          Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  fullName          String
+  role              UserRole
+  specialty         String?
+  avatarUrl         String?
+  schedule          Json?
+  availability      Json?
+  status            ProfessionalStatus  @default(ACTIVE)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  appointments      Appointment[]
+  services          Service[]
+
+  @@index([businessId, fullName])
+}
+
+model Service {
+  id                String          @id @default(cuid())
+  businessId        String
+  business          Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  professionalId    String?
+  professional      Professional?  @relation(fields: [professionalId], references: [id], onDelete: SetNull)
+  name              String
+  category          String
+  description       String?
+  durationMinutes   Int
+  priceCents        Int
+  status            ServiceStatus   @default(ACTIVE)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  appointments      Appointment[]
+
+  @@index([businessId, name])
+}
+
+model Appointment {
+  id                String             @id @default(cuid())
+  businessId        String
+  business          Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customerId        String
+  customer          Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  petId             String
+  pet               Pet                @relation(fields: [petId], references: [id], onDelete: Cascade)
+  professionalId    String?
+  professional      Professional?      @relation(fields: [professionalId], references: [id], onDelete: SetNull)
+  serviceId         String
+  service           Service            @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  startsAt          DateTime
+  endsAt            DateTime
+  status            AppointmentStatus  @default(PENDING)
+  source            String             @default("dashboard")
+  notes             String?
+  priceCents        Int
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  reminders         Reminder[]
+
+  @@index([businessId, startsAt])
+  @@index([professionalId, startsAt, endsAt])
+}
+
+model Conversation {
+  id                String      @id @default(cuid())
+  businessId        String
+  business          Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customerId        String?
+  customer          Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  phone             String
+  lastMessageAt     DateTime?
+  aiSummary         String?
+  assignedTo        String?
+  optInAt           DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  messages          Message[]
+
+  @@index([businessId, updatedAt])
+}
+
+model Message {
+  id                String            @id @default(cuid())
+  conversationId    String
+  conversation      Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  direction         MessageDirection
+  content           String
+  status            MessageStatus     @default(QUEUED)
+  externalId        String?
+  meta              Json?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+  createdAt         DateTime          @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model Reminder {
+  id                String         @id @default(cuid())
+  businessId        String
+  business          Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  appointmentId     String?
+  appointment       Appointment?   @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  type              ReminderType
+  status            ReminderStatus @default(PENDING)
+  payload           Json
+  scheduledFor      DateTime
+  sentAt            DateTime?
+  errorMessage      String?
+  externalId        String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@unique([appointmentId, type])
+  @@index([businessId, status, scheduledFor])
+}
+
+model ReminderSettings {
+  id                   String      @id @default(cuid())
+  businessId           String      @unique
+  business             Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  automationEnabled    Boolean     @default(false)
+  reminder24hEnabled   Boolean     @default(true)
+  reminder2hEnabled    Boolean     @default(true)
+  template24h          String
+  template2h           String
+  minimumSendTime      String      @default("08:00")
+  lastWorkerHeartbeatAt DateTime?
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+}
+
+model Campaign {
+  id                String          @id @default(cuid())
+  businessId        String
+  business          Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name              String
+  segment           String
+  template          String
+  status            CampaignStatus  @default(DRAFT)
+  scheduledFor      DateTime?
+  stats             Json?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+}
+
+model AILog {
+  id                String      @id @default(cuid())
+  businessId        String
+  business          Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  conversationId    String?
+  type              AILogType
+  prompt            String
+  response          String
+  confidence        Float?
+  createdAt         DateTime    @default(now())
+}
+
+model WhatsAppLog {
+  id                String      @id @default(cuid())
+  businessId        String
+  business          Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  event             String
+  payload           Json
+  statusCode        Int?
+  createdAt         DateTime    @default(now())
+}
+
+model WebhookCredential {
+  id                String      @id @default(cuid())
+  businessId        String      @unique
+  business          Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  phoneNumberId     String?
+  accessToken       String?
+  verifyToken       String
+  appSecret         String?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+}
