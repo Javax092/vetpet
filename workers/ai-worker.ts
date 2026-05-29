@@ -2,13 +2,13 @@ import { Worker } from "bullmq";
 
 import { buildSchedulingReply, classifyIntent } from "@/server/ai/orchestrator";
 import { enqueueOutgoingMessage } from "@/server/queues/jobs";
-import { getRedis, getRedisStatus } from "@/server/queues";
+import { getBullConnectionOptions, getRedisStatus } from "@/server/queues";
 
 async function startAIWorker() {
   const status = await getRedisStatus();
-  const redis = getRedis();
+  const connection = getBullConnectionOptions();
 
-  if (!status.online || !redis) {
+  if (!status.online || !connection) {
     console.warn("VetFlow AI worker pausado: automacoes indisponiveis.");
     return;
   }
@@ -29,7 +29,7 @@ async function startAIWorker() {
         await enqueueOutgoingMessage({ to: data.to, body });
       }
     },
-    { connection: redis }
+    { connection }
   );
 
   worker.on("error", (error) => {

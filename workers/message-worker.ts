@@ -1,13 +1,13 @@
 import { Worker } from "bullmq";
 
 import { sendWhatsAppMessage } from "@/server/integrations/whatsapp-client";
-import { getRedis, getRedisStatus } from "@/server/queues";
+import { getBullConnectionOptions, getRedisStatus } from "@/server/queues";
 
 async function startMessageWorker() {
   const status = await getRedisStatus();
-  const redis = getRedis();
+  const connection = getBullConnectionOptions();
 
-  if (!status.online || !redis) {
+  if (!status.online || !connection) {
     console.warn("VetFlow message worker pausado: automacoes indisponiveis.");
     return;
   }
@@ -20,7 +20,7 @@ async function startMessageWorker() {
       const data = job.data as { to: string; body: string };
       await sendWhatsAppMessage(data);
     },
-    { connection: redis }
+    { connection }
   );
 
   worker.on("error", (error) => {

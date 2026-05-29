@@ -1,13 +1,13 @@
 import { Worker } from "bullmq";
 
 import { processReminderJob } from "@/server/data/reminders";
-import { getRedis, getRedisStatus } from "@/server/queues";
+import { getBullConnectionOptions, getRedisStatus } from "@/server/queues";
 
 async function startReminderWorker() {
   const status = await getRedisStatus();
-  const redis = getRedis();
+  const connection = getBullConnectionOptions();
 
-  if (!status.online || !redis) {
+  if (!status.online || !connection) {
     console.warn("VetFlow reminder worker pausado: automacoes indisponiveis.");
     return;
   }
@@ -20,7 +20,7 @@ async function startReminderWorker() {
       const data = job.data as { reminderId: string; scheduledFor?: string };
       await processReminderJob(data);
     },
-    { connection: redis }
+    { connection }
   );
 
   worker.on("error", (error) => {

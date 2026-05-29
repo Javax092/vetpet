@@ -1,4 +1,5 @@
 import { Queue } from "bullmq";
+import type { ConnectionOptions } from "bullmq";
 import IORedis from "ioredis";
 
 let redisClient: IORedis | null = null;
@@ -26,6 +27,20 @@ function getRedisUrl() {
 
 export function isRedisEnabled() {
   return Boolean(getRedisUrl());
+}
+
+export function getBullConnectionOptions(): ConnectionOptions | null {
+  const redisUrl = getRedisUrl();
+
+  if (!redisUrl) {
+    return null;
+  }
+
+  return {
+    url: redisUrl,
+    maxRetriesPerRequest: null,
+    enableReadyCheck: false
+  } as ConnectionOptions;
 }
 
 function resetQueues() {
@@ -173,11 +188,11 @@ export async function getRedisStatus(): Promise<RedisStatus> {
 
 export function getMessageQueue() {
   if (!messageQueueInstance) {
-    const redis = getRedis();
-    if (!redis) return null;
+    const connection = getBullConnectionOptions();
+    if (!connection) return null;
 
     messageQueueInstance = new Queue("messages", {
-      connection: redis,
+      connection,
       defaultJobOptions: {
         removeOnComplete: 200,
         attempts: 5,
@@ -194,11 +209,11 @@ export function getMessageQueue() {
 
 export function getAIQueue() {
   if (!aiQueueInstance) {
-    const redis = getRedis();
-    if (!redis) return null;
+    const connection = getBullConnectionOptions();
+    if (!connection) return null;
 
     aiQueueInstance = new Queue("ai", {
-      connection: redis,
+      connection,
       defaultJobOptions: {
         removeOnComplete: 200,
         attempts: 3
@@ -211,11 +226,11 @@ export function getAIQueue() {
 
 export function getReminderQueue() {
   if (!reminderQueueInstance) {
-    const redis = getRedis();
-    if (!redis) return null;
+    const connection = getBullConnectionOptions();
+    if (!connection) return null;
 
     reminderQueueInstance = new Queue("reminders", {
-      connection: redis,
+      connection,
       defaultJobOptions: {
         removeOnComplete: 500,
         attempts: 5
