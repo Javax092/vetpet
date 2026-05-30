@@ -10,6 +10,7 @@ import { registerSchema } from "@/server/validation/auth";
 export const runtime = "nodejs";
 
 type RegisterFieldName =
+  | "name"
   | "workspaceName"
   | "fullName"
   | "whatsappPhone"
@@ -37,9 +38,24 @@ function validationResponse(error: ZodError) {
   );
 }
 
+function normalizeRegisterBody(body: unknown) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return body;
+  }
+
+  const input = body as Record<string, unknown>;
+  const name = input.name;
+
+  return {
+    ...input,
+    fullName: input.fullName ?? name,
+    workspaceName: input.workspaceName ?? input.businessName ?? input.clinicName ?? name
+  };
+}
+
 export async function POST(request: NextRequest) {
   try {
-    const input = registerSchema.parse(await request.json());
+    const input = registerSchema.parse(normalizeRegisterBody(await request.json()));
     const passwordHash = await hashPassword(input.password);
 
     await registerAccount({

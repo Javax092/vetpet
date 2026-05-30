@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 
 const KEY_LENGTH = 64;
 const BCRYPT_ROUNDS = 12;
