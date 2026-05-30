@@ -3,13 +3,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { verifySessionJwt } from "@/server/auth/token";
 
 const publicRoutes = ["/login", "/cadastro", "/recuperar-senha"];
+const publicApiRoutes = ["/api/auth/login", "/api/auth/register", "/api/webhooks/whatsapp"];
 const onboardingRoute = "/create-workspace";
 const SESSION_COOKIE = "vetflow_session";
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (pathname.startsWith("/api/webhooks/whatsapp")) {
+  if (publicApiRoutes.some((route) => pathname.startsWith(route))) {
     return NextResponse.next();
   }
 

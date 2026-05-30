@@ -1,9 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
-import { useFormStatus } from "react-dom";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 
-import { registerUserAndWorkspace } from "@/app/actions/auth";
 import { Field, TextInput } from "@/components/forms/field";
 
 type RegisterActionState = {
@@ -15,21 +14,6 @@ const initialState: RegisterActionState = {
   message: "",
   fieldErrors: {}
 };
-
-function SubmitButton() {
-  const { pending } = useFormStatus();
-
-  return (
-    <button
-      type="submit"
-      disabled={pending}
-      aria-disabled={pending}
-      className="mt-6 w-full rounded-2xl bg-slate-950 px-5 py-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-70"
-    >
-      {pending ? "Criando workspace..." : "Criar workspace"}
-    </button>
-  );
-}
 
 type RegisterFieldName =
   | "workspaceName"
@@ -54,10 +38,51 @@ function FieldError({
 }
 
 export function RegisterForm() {
-  const [state, formAction] = useActionState(registerUserAndWorkspace, initialState);
+  const router = useRouter();
+  const [state, setState] = useState<RegisterActionState>(initialState);
+  const [pending, startTransition] = useTransition();
+
+  function handleSubmit(formData: FormData) {
+    setState(initialState);
+
+    startTransition(async () => {
+      try {
+        const response = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            workspaceName: formData.get("workspaceName"),
+            fullName: formData.get("fullName"),
+            whatsappPhone: formData.get("whatsappPhone"),
+            email: formData.get("email"),
+            password: formData.get("password"),
+            confirmPassword: formData.get("confirmPassword")
+          })
+        });
+
+        const payload = await response.json().catch(() => null) as Partial<RegisterActionState> | null;
+
+        if (!response.ok) {
+          setState({
+            message: payload?.message || "Nao foi possivel criar a conta. Tente novamente.",
+            fieldErrors: payload?.fieldErrors || {}
+          });
+          return;
+        }
+
+        router.push("/dashboard");
+        router.refresh();
+      } catch {
+        setState({
+          message: "Nao foi possivel conectar ao servidor. Tente novamente.",
+          fieldErrors: {}
+        });
+      }
+    });
+  }
 
   return (
-    <form action={formAction} className="mt-8">
+    <form action={handleSubmit} className="mt-8">
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Nome da clinica">
           <TextInput
@@ -123,7 +148,14 @@ export function RegisterForm() {
       </div>
 
       {state.message ? <p className="mt-4 text-sm text-rose-600">{state.message}</p> : null}
-      <SubmitButton />
+      <button
+        type="submit"
+        disabled={pending}
+        aria-disabled={pending}
+        className="mt-6 w-full rounded-2xl bg-slate-950 px-5 py-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-70"
+      >
+        {pending ? "Criando workspace..." : "Criar workspace"}
+      </button>
     </form>
   );
 }

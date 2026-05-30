@@ -1,29 +1,34 @@
 import crypto from "node:crypto";
+import bcrypt from "bcrypt";
 
 const KEY_LENGTH = 64;
+const BCRYPT_ROUNDS = 12;
 
 export async function hashPassword(password: string) {
-  const salt = crypto.randomBytes(16).toString("hex");
+  return bcrypt.hash(password, BCRYPT_ROUNDS);
+}
+
+async function verifyLegacyScryptPassword(password: string, storedHash: string) {
+  const [storedSalt, hash] = storedHash.split(":");
+  if (!storedSalt || !hash) return false;
+
   const derivedKey = await new Promise<Buffer>((resolve, reject) => {
-    crypto.scrypt(password, salt, KEY_LENGTH, (error, key) => {
+    crypto.scrypt(password, storedSalt, KEY_LENGTH, (error, key) => {
       if (error) reject(error);
       else resolve(key as Buffer);
     });
   });
 
-  return `${salt}:${derivedKey.toString("hex")}`;
+  const storedKey = Buffer.from(hash, "hex");
+  if (storedKey.length !== derivedKey.length) return false;
+
+  return crypto.timingSafeEqual(storedKey, derivedKey);
 }
 
 export async function verifyPassword(password: string, storedHash: string) {
-  const [salt, hash] = storedHash.split(":");
-  if (!salt || !hash) return false;
+  if (storedHash.startsWith("$2a$") || storedHash.startsWith("$2b$") || storedHash.startsWith("$2y$")) {
+    return bcrypt.compare(password, storedHash);
+  }
 
-  const derivedKey = await new Promise<Buffer>((resolve, reject) => {
-    crypto.scrypt(password, salt, KEY_LENGTH, (error, key) => {
-      if (error) reject(error);
-      else resolve(key as Buffer);
-    });
-  });
-
-  return crypto.timingSafeEqual(Buffer.from(hash, "hex"), derivedKey);
+  return verifyLegacyScryptPassword(password, storedHash);
 }
