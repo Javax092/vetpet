@@ -37,9 +37,12 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import { TimelineItem } from "@/components/ui/timeline-item";
 import { formatDateTime } from "@/lib/format";
+import { requireRole } from "@/server/auth/guards";
 import { requireBusiness } from "@/server/auth/session";
 import { createDashboardFallback, getDashboardData } from "@/server/data/dashboard";
+import { getOrCreateOnboardingProgress } from "@/server/data/onboarding";
 import { getOfflineQueueOverview, getQueueOverview } from "@/server/data/queue";
+import { redirect } from "next/navigation";
 
 type HealthStatus = "Excelente" | "Boa" | "Atenção" | "Crítica";
 type FeedEvent = {
@@ -104,7 +107,12 @@ function daysSince(date?: Date) {
 }
 
 export default async function DashboardPage() {
+  await requireRole(["ADMIN", "ATTENDANT"]);
   const business = await requireBusiness();
+  const onboarding = await getOrCreateOnboardingProgress(business.id);
+  if (!onboarding.completed) {
+    redirect("/onboarding");
+  }
   const [dashboardResult, queuesResult] = await Promise.allSettled([getDashboardData(business.id), getQueueOverview()]);
   const data = dashboardResult.status === "fulfilled" ? dashboardResult.value : createDashboardFallback();
   const queues = queuesResult.status === "fulfilled" ? queuesResult.value : getOfflineQueueOverview("Recursos automáticos indisponíveis");

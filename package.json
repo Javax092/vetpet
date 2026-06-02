@@ -1,18 +1,21 @@
 {
-  "name": "vetflow",
+  "name": "vetpet",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "seed": "prisma db seed",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "node --import tsx prisma/seed.ts",
     "worker:messages": "node --import tsx workers/message-worker.ts",
     "worker:reminders": "node --import tsx workers/reminder-worker.ts",
-    "worker:ai": "node --import tsx workers/ai-worker.ts"
+    "worker:ai": "node --import tsx workers/ai-worker.ts",
+    "worker:return-campaigns": "node --import tsx workers/return-campaign-worker.ts"
   },
   "prisma": {
     "seed": "node --import tsx prisma/seed.ts"

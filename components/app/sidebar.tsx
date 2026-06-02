@@ -32,7 +32,7 @@ export function Sidebar() {
               <PawPrint className="size-6" />
             </div>
             <div>
-              <h1 className="text-xl font-semibold tracking-tight">VetFlow</h1>
+              <h1 className="text-xl font-semibold tracking-tight">VetPet</h1>
               <p className="text-sm font-medium text-cyan-50">Sistema veterinário</p>
             </div>
           </div>

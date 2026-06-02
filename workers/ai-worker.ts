@@ -1,6 +1,6 @@
 import { Worker } from "bullmq";
 
-import { buildSchedulingReply, classifyIntent } from "@/server/ai/orchestrator";
+import { classifyIntent } from "@/server/ai/orchestrator";
 import { enqueueOutgoingMessage } from "@/server/queues/jobs";
 import { getBullConnectionOptions, getRedisStatus } from "@/server/queues";
 
@@ -9,7 +9,7 @@ async function startAIWorker() {
   const connection = getBullConnectionOptions();
 
   if (!status.online || !connection) {
-    console.warn("VetFlow AI worker pausado: automacoes indisponiveis.");
+    console.warn("VetPet AI worker pausado: automacoes indisponiveis.");
     return;
   }
 
@@ -22,8 +22,8 @@ async function startAIWorker() {
       const intent = await classifyIntent(data.message ?? "");
       const body =
         intent.intent === "schedule"
-          ? (await buildSchedulingReply(data.message ?? "")).reply
-          : "Sua solicitacao foi recebida e sera tratada com contexto seguro pelo VetFlow.";
+          ? "Recebi seu pedido de agendamento, mas preciso validar data, servico e disponibilidade real antes de sugerir horarios. Vou encaminhar para atendimento humano."
+          : "Sua solicitacao foi recebida e sera tratada com contexto seguro pelo VetPet.";
 
       if (data.to) {
         await enqueueOutgoingMessage({ to: data.to, body });
@@ -33,10 +33,10 @@ async function startAIWorker() {
   );
 
   worker.on("error", (error) => {
-    console.warn("VetFlow AI worker pausado:", error.message);
+    console.warn("VetPet AI worker pausado:", error.message);
   });
 
-  console.log("VetFlow AI worker online");
+  console.log("VetPet AI worker online");
 }
 
 void startAIWorker();

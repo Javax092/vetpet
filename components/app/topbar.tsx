@@ -46,7 +46,7 @@ export function Topbar({
       <div className="relative flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">VetFlow · Sistema Operacional Veterinário</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">VetPet · Sistema Operacional Veterinário</p>
             <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.12em] ${climateStyles[climate]}`}>
               <span className={`size-2 rounded-full ${climateDot[climate]}`} />
               {climate}

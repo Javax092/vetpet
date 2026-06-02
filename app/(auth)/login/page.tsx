@@ -24,7 +24,7 @@ export default async function LoginPage({
               <PawPrint className="size-6" />
             </div>
             <div>
-              <p className="text-xl font-semibold tracking-tight">VetFlow</p>
+              <p className="text-xl font-semibold tracking-tight">VetPet</p>
               <p className="text-sm text-cyan-50/90">Veterinary OS</p>
             </div>
           </div>
@@ -52,7 +52,7 @@ export default async function LoginPage({
         <section className="rounded-lg border border-white/80 bg-white/95 p-8 shadow-[0_24px_60px_rgba(15,23,42,0.08)] md:p-10">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">Acesso seguro</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">Entrar no VetFlow</h2>
+            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">Entrar no VetPet</h2>
             <p className="mt-2 text-sm text-slate-500">Use seu workspace para acessar operacao, conversas e agenda em tempo real.</p>
           </div>
           <form action={loginAction} className="mt-8 space-y-4">

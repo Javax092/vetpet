@@ -14,6 +14,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatDateOnly } from "@/lib/format";
+import { requireRole } from "@/server/auth/guards";
 import { requireBusiness } from "@/server/auth/session";
 import { getBusinessOptions } from "@/server/data/business";
 import { listCustomers } from "@/server/data/crud";
@@ -23,6 +24,7 @@ export default async function CustomersPage({
 }: {
   searchParams: Promise<{ edit?: string }>;
 }) {
+  await requireRole(["ADMIN", "ATTENDANT"]);
   const business = await requireBusiness();
   const [{ professionals, services }, customers] = await Promise.all([
     getBusinessOptions(business.id),

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { getSession } from "@/server/auth/session";
 import { AppError, getErrorMessage } from "@/server/errors";
+import type { UserRole } from "@prisma/client";
 
 export async function requireApiSession() {
   const session = await getSession();
@@ -11,6 +12,14 @@ export async function requireApiSession() {
   }
   if (!session.business) {
     throw new AppError("Workspace indisponivel para esta sessao.", 403);
+  }
+  return session;
+}
+
+export async function requireApiRole(allowedRoles: UserRole[]) {
+  const session = await requireApiSession();
+  if (!allowedRoles.includes(session.user.role)) {
+    throw new AppError("Voce nao tem permissao para acessar este recurso.", 403);
   }
   return session;
 }

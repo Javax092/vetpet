@@ -1,10 +1,14 @@
 import { PageShell } from "@/components/app/page-shell";
 import { ConfigSection } from "@/components/settings/config-section";
 import { SectionHeader } from "@/components/ui/section-header";
+import { requireRole } from "@/server/auth/guards";
+import { requireBusiness } from "@/server/auth/session";
 import { getSystemHealth } from "@/server/data/system-health";
 
 export default async function SettingsPage() {
-  const health = await getSystemHealth();
+  await requireRole(["ADMIN"]);
+  const business = await requireBusiness();
+  const health = await getSystemHealth(business.id);
 
   return (
     <PageShell title="Configuracoes" subtitle="Governanca de integracoes, automacoes e infraestrutura sem status falso de servico.">

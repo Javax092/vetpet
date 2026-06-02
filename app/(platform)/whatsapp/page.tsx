@@ -19,6 +19,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatDateTime } from "@/lib/format";
+import { requireRole } from "@/server/auth/guards";
 import { requireBusiness } from "@/server/auth/session";
 import { getWhatsAppWorkspace } from "@/server/data/whatsapp";
 
@@ -29,6 +30,7 @@ function logTone(status: "success" | "warning" | "error") {
 }
 
 export default async function WhatsAppPage() {
+  await requireRole(["ADMIN"]);
   const business = await requireBusiness();
   const workspace = await getWhatsAppWorkspace(business.id);
 
@@ -161,7 +163,7 @@ export default async function WhatsAppPage() {
             <div className="md:col-span-2">
               <ActionForm action={testWhatsAppConnectionAction} className="space-y-3">
                 <div className="rounded-lg border border-slate-100 bg-slate-50/80 p-4 text-sm text-slate-600">
-                  Use este passo logo depois de salvar as chaves. Se falhar, o VetFlow registra o erro e mostra que o atendimento ainda não está pronto.
+                  Use este passo logo depois de salvar as chaves. Se falhar, o VetPet registra o erro e mostra que o atendimento ainda não está pronto.
                 </div>
                 <SubmitButton pendingLabel="Testando conexao..." className="bg-slate-950">
                   Testar conexao
@@ -183,7 +185,7 @@ export default async function WhatsAppPage() {
                 <TextInput name="to" placeholder="+55 11 99999-0000" />
               </Field>
               <Field label="Mensagem">
-                <TextArea name="body" defaultValue="Teste do canal WhatsApp da clinica no VetFlow." />
+                <TextArea name="body" defaultValue="Teste do canal WhatsApp da clinica no VetPet." />
               </Field>
               <ConfirmSubmitButton confirmMessage="Enviar esta mensagem de teste agora?" className="rounded-2xl bg-[color:var(--color-primary)] px-4 py-3 text-sm font-semibold text-white">
                 Enviar mensagem teste

@@ -16,8 +16,8 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatAppointmentStatus, formatCurrencyCents, formatDateTime } from "@/lib/format";
-import { requireBusiness } from "@/server/auth/session";
-import { getBusinessOptions } from "@/server/data/business";
+import { requireBusiness, requireUser } from "@/server/auth/session";
+import { getBusinessOptions, getProfessionalScopeForUser } from "@/server/data/business";
 import { listAppointments } from "@/server/data/crud";
 import { appointmentFiltersSchema } from "@/server/validation/appointment";
 
@@ -43,12 +43,17 @@ export default async function AgendaPage({
     prefillTime?: string;
   }>;
 }) {
+  const user = await requireUser();
   const business = await requireBusiness();
   const rawParams = await searchParams;
   const params = appointmentFiltersSchema.parse(rawParams);
+  const professionalScope = await getProfessionalScopeForUser(business.id, user);
+  const effectiveParams = user.role === "PROFESSIONAL"
+    ? { ...params, professionalId: professionalScope?.id ?? "__no_professional_scope__" }
+    : params;
   const [{ customers, pets, professionals, services }, appointments] = await Promise.all([
     getBusinessOptions(business.id),
-    listAppointments(business.id, params)
+    listAppointments(business.id, effectiveParams)
   ]);
   const editingAppointment = appointments.find((item) => item.id === rawParams.edit);
   const activeProfessionals = professionals.filter((professional) => professional.status === ProfessionalStatus.ACTIVE);
@@ -109,16 +114,18 @@ export default async function AgendaPage({
 
       <section className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
         <div className="space-y-6">
-          <TutorPetAppointmentFlow
-            id="novo-tutor-pet"
-            professionals={activeProfessionals}
-            services={services}
-            defaultDate={dateFilter}
-            defaultTime={prefillTime}
-            title="Novo tutor + pet"
-            detail="Quando o cliente chega sem cadastro, resolva tutor, pet e agendamento sem sair da agenda operacional."
-          />
-          <Card>
+          {user.role !== "PROFESSIONAL" ? (
+            <TutorPetAppointmentFlow
+              id="novo-tutor-pet"
+              professionals={activeProfessionals}
+              services={services}
+              defaultDate={dateFilter}
+              defaultTime={prefillTime}
+              title="Novo tutor + pet"
+              detail="Quando o cliente chega sem cadastro, resolva tutor, pet e agendamento sem sair da agenda operacional."
+            />
+          ) : null}
+          {user.role !== "PROFESSIONAL" ? <Card>
             <CardHeader eyebrow="Abrir horario" title={editingAppointment ? "Editar atendimento" : "Novo atendimento"} detail="Crie, ajuste ou confirme horarios sem sair da agenda." />
             <div className="p-5">
               <ActionForm action={upsertAppointmentAction} className="grid gap-4 md:grid-cols-2">
@@ -164,7 +171,7 @@ export default async function AgendaPage({
                 <SubmitButton className="md:col-span-2" pendingLabel="Gravando atendimento...">Salvar atendimento</SubmitButton>
               </ActionForm>
             </div>
-          </Card>
+          </Card> : null}
         </div>
 
         <div className="space-y-6">
@@ -219,28 +226,30 @@ export default async function AgendaPage({
                     {appointment.notes ? <p className="text-sm text-slate-500">{appointment.notes}</p> : null}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <form action={setAppointmentStatusSubmit}>
-                      <input type="hidden" name="id" value={appointment.id} />
-                      <input type="hidden" name="status" value={AppointmentStatus.CONFIRMED} />
-                      <SubmitButton className="bg-white text-slate-700 ring-1 ring-slate-200" pendingLabel="Confirmando...">Confirmar consulta</SubmitButton>
-                    </form>
-                    <Link href={`/agenda?date=${dateFilter}&edit=${appointment.id}`} className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700">
-                      Remarcar
-                    </Link>
-                    <form action={setAppointmentStatusSubmit}>
-                      <input type="hidden" name="id" value={appointment.id} />
-                      <input type="hidden" name="status" value={AppointmentStatus.COMPLETED} />
-                      <SubmitButton className="bg-emerald-600" pendingLabel="Concluindo...">Concluir</SubmitButton>
-                    </form>
-                    <form action={setAppointmentStatusSubmit}>
-                      <input type="hidden" name="id" value={appointment.id} />
-                      <input type="hidden" name="status" value={AppointmentStatus.CANCELLED} />
-                      <ConfirmSubmitButton confirmMessage={`Cancelar o atendimento de ${appointment.pet.name}?`} className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700" pendingLabel="Cancelando...">
-                        Cancelar
-                      </ConfirmSubmitButton>
-                    </form>
-                  </div>
+                  {user.role !== "PROFESSIONAL" ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <form action={setAppointmentStatusSubmit}>
+                        <input type="hidden" name="id" value={appointment.id} />
+                        <input type="hidden" name="status" value={AppointmentStatus.CONFIRMED} />
+                        <SubmitButton className="bg-white text-slate-700 ring-1 ring-slate-200" pendingLabel="Confirmando...">Confirmar consulta</SubmitButton>
+                      </form>
+                      <Link href={`/agenda?date=${dateFilter}&edit=${appointment.id}`} className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700">
+                        Remarcar
+                      </Link>
+                      <form action={setAppointmentStatusSubmit}>
+                        <input type="hidden" name="id" value={appointment.id} />
+                        <input type="hidden" name="status" value={AppointmentStatus.COMPLETED} />
+                        <SubmitButton className="bg-emerald-600" pendingLabel="Concluindo...">Concluir</SubmitButton>
+                      </form>
+                      <form action={setAppointmentStatusSubmit}>
+                        <input type="hidden" name="id" value={appointment.id} />
+                        <input type="hidden" name="status" value={AppointmentStatus.CANCELLED} />
+                        <ConfirmSubmitButton confirmMessage={`Cancelar o atendimento de ${appointment.pet.name}?`} className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700" pendingLabel="Cancelando...">
+                          Cancelar
+                        </ConfirmSubmitButton>
+                      </form>
+                    </div>
+                  ) : null}
                 </div>
               </article>
             ))

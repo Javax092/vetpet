@@ -14,6 +14,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatDateOnly } from "@/lib/format";
+import { requireRole } from "@/server/auth/guards";
 import { requireBusiness } from "@/server/auth/session";
 import { getBusinessOptions } from "@/server/data/business";
 import { listPets } from "@/server/data/crud";
@@ -23,6 +24,7 @@ export default async function PetsPage({
 }: {
   searchParams: Promise<{ edit?: string }>;
 }) {
+  await requireRole(["ADMIN", "ATTENDANT"]);
   const business = await requireBusiness();
   const [options, pets] = await Promise.all([
     getBusinessOptions(business.id),
@@ -153,6 +155,9 @@ export default async function PetsPage({
                       <div className="flex flex-wrap items-center gap-2">
                         <Link href={`/pets?edit=${pet.id}`} className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700">
                           Editar
+                        </Link>
+                        <Link href={`/pets/${pet.id}`} className="rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-700">
+                          Ver timeline
                         </Link>
                         <Link href={`/agenda?prefillCustomerId=${pet.customerId}&prefillPetId=${pet.id}`} className="rounded-2xl bg-[color:var(--color-primary)] px-4 py-3 text-sm font-semibold text-white">
                           Abrir atendimento

@@ -12,6 +12,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatDateTime } from "@/lib/format";
+import { requireRole } from "@/server/auth/guards";
 import { requireBusiness } from "@/server/auth/session";
 import { getReminderWorkspace } from "@/server/data/reminders";
 
@@ -33,6 +34,7 @@ function reminderLabel(status: string) {
 }
 
 export default async function ReminderSettingsPage() {
+  await requireRole(["ADMIN"]);
   const business = await requireBusiness();
   const workspace = await getReminderWorkspace(business.id);
 
@@ -41,7 +43,7 @@ export default async function ReminderSettingsPage() {
       <SectionHeader
         eyebrow="Retencao"
         title="Lembretes premium sem IA autonoma"
-        detail="O VetFlow agenda lembretes de 24h e 2h, evita disparos duplicados e mantém a interface funcionando quando automações estiverem pausadas."
+        detail="O VetPet agenda lembretes de 24h e 2h, evita disparos duplicados e mantém a interface funcionando quando automações estiverem pausadas."
       />
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -192,13 +194,13 @@ export default async function ReminderSettingsPage() {
           <CardHeader
             eyebrow="Saude"
             title="Leitura de infraestrutura"
-            detail="Mostra quando a clinica esta pronta para automacao completa e quando o VetFlow precisa apenas registrar pendencia."
+            detail="Mostra quando a clinica esta pronta para automacao completa e quando o VetPet precisa apenas registrar pendencia."
           />
           <div className="grid gap-4 p-5">
             <HealthStatusCard
               label="Canal da clinica"
               value={workspace.business.whatsappPhone ?? "Pendente"}
-              helper="Sem canal conectado o VetFlow nao envia lembretes, apenas registra o bloqueio."
+              helper="Sem canal conectado o VetPet nao envia lembretes, apenas registra o bloqueio."
               status={{ label: workspace.business.whatsappPhone ? "Canal salvo" : "Pendente", tone: workspace.business.whatsappPhone ? "healthy" : "warning" }}
             />
             <HealthStatusCard
@@ -305,7 +307,7 @@ export default async function ReminderSettingsPage() {
             <HealthStatusCard
               label="1. Agenda"
               value="Agendamento salvo"
-              helper="Ao criar ou reagendar, o VetFlow recalcula lembretes de 24h e 2h sem duplicar."
+              helper="Ao criar ou reagendar, o VetPet recalcula lembretes de 24h e 2h sem duplicar."
               status={{ label: "Ativo", tone: "healthy" }}
             />
             <HealthStatusCard

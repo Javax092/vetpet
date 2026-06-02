@@ -14,18 +14,21 @@ type RegisterActionState = {
 };
 
 export async function loginAction(formData: FormData) {
+  let redirectTo = "/dashboard";
+
   try {
     const input = loginSchema.parse({
       email: formData.get("email"),
       password: formData.get("password")
     });
-    await performLogin(input.email, input.password);
+    const user = await performLogin(input.email, input.password);
+    redirectTo = user.role === "PROFESSIONAL" ? "/agenda" : "/dashboard";
   } catch (error) {
     const message = getErrorMessage(error);
     redirect(`/login?error=${encodeURIComponent(message)}`);
   }
 
-  redirect("/dashboard");
+  redirect(redirectTo);
 }
 
 export async function logoutAction() {
@@ -85,5 +88,5 @@ export async function registerUserAndWorkspace(
     };
   }
 
-  redirect("/dashboard");
+  redirect("/onboarding");
 }

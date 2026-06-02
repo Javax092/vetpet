@@ -6,6 +6,7 @@ let redisClient: IORedis | null = null;
 let messageQueueInstance: Queue | null = null;
 let aiQueueInstance: Queue | null = null;
 let reminderQueueInstance: Queue | null = null;
+let returnCampaignQueueInstance: Queue | null = null;
 let lastRedisLogAt = 0;
 let redisStatusCache: RedisStatus | null = null;
 let redisStatusCheckedAt = 0;
@@ -47,6 +48,7 @@ function resetQueues() {
   messageQueueInstance = null;
   aiQueueInstance = null;
   reminderQueueInstance = null;
+  returnCampaignQueueInstance = null;
 }
 
 function logRedisIssue(message: string, error?: unknown) {
@@ -239,4 +241,25 @@ export function getReminderQueue() {
   }
 
   return reminderQueueInstance;
+}
+
+export function getReturnCampaignQueue() {
+  if (!returnCampaignQueueInstance) {
+    const connection = getBullConnectionOptions();
+    if (!connection) return null;
+
+    returnCampaignQueueInstance = new Queue("return-campaign-queue", {
+      connection,
+      defaultJobOptions: {
+        removeOnComplete: 500,
+        attempts: 5,
+        backoff: {
+          type: "exponential",
+          delay: 3_000
+        }
+      }
+    });
+  }
+
+  return returnCampaignQueueInstance;
 }

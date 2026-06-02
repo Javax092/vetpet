@@ -1,6 +1,6 @@
 "use server";
 
-import { AppointmentStatus, ServiceStatus } from "@prisma/client";
+import { AppointmentStatus, ServiceStatus, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -33,8 +33,11 @@ function value(formData: FormData, key: string) {
   return formData.get(key)?.toString() ?? "";
 }
 
-async function withBusiness<T>(fn: (businessId: string) => Promise<T>) {
-  await requireUser();
+async function withBusiness<T>(fn: (businessId: string) => Promise<T>, allowedRoles?: UserRole[]) {
+  const user = await requireUser();
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    return { ok: false, message: "Voce nao tem permissao para executar esta acao." } as T;
+  }
   const business = await requireBusiness();
   return fn(business.id);
 }
@@ -112,7 +115,7 @@ export async function createTutorWithPet(formData: FormData): Promise<{ ok: bool
     }
 
     return { ok: true, message: "Tutor e pet cadastrados com sucesso." };
-  });
+  }, [UserRole.ADMIN, UserRole.ATTENDANT]);
 }
 
 export async function upsertCustomerAction(formData: FormData) {
@@ -136,7 +139,7 @@ export async function upsertCustomerAction(formData: FormData) {
     } catch (error) {
       return { ok: false, message: actionErrorMessage(error) };
     }
-  });
+  }, [UserRole.ADMIN, UserRole.ATTENDANT]);
 }
 
 export async function deactivateCustomerAction(formData: FormData) {
@@ -148,7 +151,7 @@ export async function deactivateCustomerAction(formData: FormData) {
     } catch (error) {
       return { ok: false, message: actionErrorMessage(error) };
     }
-  });
+  }, [UserRole.ADMIN, UserRole.ATTENDANT]);
 }
 
 export async function deactivateCustomerSubmit(formData: FormData) {
@@ -180,7 +183,7 @@ export async function upsertPetAction(formData: FormData) {
     } catch (error) {
       return { ok: false, message: actionErrorMessage(error) };
     }
-  });
+  }, [UserRole.ADMIN, UserRole.ATTENDANT]);
 }
 
 export async function deletePetAction(formData: FormData) {
@@ -192,7 +195,7 @@ export async function deletePetAction(formData: FormData) {
     } catch (error) {
       return { ok: false, message: actionErrorMessage(error) };
     }
-  });
+  }, [UserRole.ADMIN, UserRole.ATTENDANT]);
 }
 
 export async function deletePetSubmit(formData: FormData) {
@@ -220,7 +223,7 @@ export async function upsertProfessionalAction(formData: FormData) {
     } catch (error) {
       return { ok: false, message: actionErrorMessage(error) };
     }
-  });
+  }, [UserRole.ADMIN]);
 }
 
 export async function disableProfessionalAction(formData: FormData) {
@@ -232,7 +235,7 @@ export async function disableProfessionalAction(formData: FormData) {
     } catch (error) {
       return { ok: false, message: actionErrorMessage(error) };
     }
-  });
+  }, [UserRole.ADMIN]);
 }
 
 export async function disableProfessionalSubmit(formData: FormData) {
@@ -260,7 +263,7 @@ export async function upsertServiceAction(formData: FormData) {
     } catch (error) {
       return { ok: false, message: actionErrorMessage(error) };
     }
-  });
+  }, [UserRole.ADMIN]);
 }
 
 export async function toggleServiceStatusAction(formData: FormData) {
@@ -274,7 +277,7 @@ export async function toggleServiceStatusAction(formData: FormData) {
     } catch (error) {
       return { ok: false, message: actionErrorMessage(error) };
     }
-  });
+  }, [UserRole.ADMIN]);
 }
 
 export async function toggleServiceStatusSubmit(formData: FormData) {
@@ -290,7 +293,7 @@ export async function archiveServiceAction(formData: FormData) {
     } catch (error) {
       return { ok: false, message: actionErrorMessage(error) };
     }
-  });
+  }, [UserRole.ADMIN]);
 }
 
 export async function archiveServiceSubmit(formData: FormData) {
@@ -319,7 +322,7 @@ export async function upsertAppointmentAction(formData: FormData) {
     } catch (error) {
       return { ok: false, message: actionErrorMessage(error) };
     }
-  });
+  }, [UserRole.ADMIN, UserRole.ATTENDANT]);
 }
 
 export async function setAppointmentStatusAction(formData: FormData) {
@@ -335,7 +338,7 @@ export async function setAppointmentStatusAction(formData: FormData) {
     } catch (error) {
       return { ok: false, message: actionErrorMessage(error) };
     }
-  });
+  }, [UserRole.ADMIN, UserRole.ATTENDANT]);
 }
 
 export async function setAppointmentStatusSubmit(formData: FormData) {
@@ -357,7 +360,7 @@ export async function saveWhatsAppConfigAction(formData: FormData) {
     } catch (error) {
       return { ok: false, message: actionErrorMessage(error) };
     }
-  });
+  }, [UserRole.ADMIN]);
 }
 
 export async function testWhatsAppConnectionAction(_formData: FormData) {
@@ -369,7 +372,7 @@ export async function testWhatsAppConnectionAction(_formData: FormData) {
     } catch (error) {
       return { ok: false, message: actionErrorMessage(error) };
     }
-  });
+  }, [UserRole.ADMIN]);
 }
 
 export async function sendWhatsAppTestMessageAction(formData: FormData) {
@@ -384,7 +387,7 @@ export async function sendWhatsAppTestMessageAction(formData: FormData) {
     } catch (error) {
       return { ok: false, message: actionErrorMessage(error) };
     }
-  });
+  }, [UserRole.ADMIN]);
 }
 
 export async function saveReminderSettingsAction(formData: FormData) {
@@ -403,5 +406,5 @@ export async function saveReminderSettingsAction(formData: FormData) {
     } catch (error) {
       return { ok: false, message: actionErrorMessage(error) };
     }
-  });
+  }, [UserRole.ADMIN]);
 }

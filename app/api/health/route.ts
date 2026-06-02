@@ -6,7 +6,7 @@ export async function GET() {
   const health = await getSystemHealth();
 
   return NextResponse.json({
-    app: "VetFlow",
+    app: "VetPet",
     status: health.database.online ? "ok" : "degraded",
     modules: {
       frontend: "up",

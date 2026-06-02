@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { verifySessionJwt } from "@/server/auth/token";
 
 const publicRoutes = ["/login", "/cadastro", "/recuperar-senha"];
-const publicApiRoutes = ["/api/auth/login", "/api/auth/register", "/api/webhooks/whatsapp"];
+const publicApiRoutes = ["/api/auth/login", "/api/auth/register", "/api/auth/logout", "/api/webhooks/whatsapp"];
 const onboardingRoute = "/create-workspace";
 const SESSION_COOKIE = "vetflow_session";
 
@@ -23,11 +23,13 @@ export async function middleware(request: NextRequest) {
 
   let hasSession = false;
   let hasBusiness = false;
+  let role: string | null = null;
   if (sessionToken) {
     try {
       const payload = await verifySessionJwt(sessionToken);
       hasSession = true;
       hasBusiness = typeof payload.bid === "string" && payload.bid.length > 0;
+      role = typeof payload.role === "string" ? payload.role : null;
     } catch {
       hasSession = false;
       hasBusiness = false;
@@ -36,7 +38,7 @@ export async function middleware(request: NextRequest) {
 
   if (publicRoutes.some((route) => pathname.startsWith(route))) {
     if (hasSession) {
-      return NextResponse.redirect(new URL(hasBusiness ? "/dashboard" : onboardingRoute, request.url));
+      return NextResponse.redirect(new URL(hasBusiness ? (role === "PROFESSIONAL" ? "/agenda" : "/dashboard") : onboardingRoute, request.url));
     }
     return NextResponse.next();
   }

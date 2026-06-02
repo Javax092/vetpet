@@ -83,11 +83,43 @@ enum AILogType {
   SUMMARY
 }
 
+enum PetTimelineEventType {
+  APPOINTMENT @map("CONSULTATION")
+  VACCINE
+  BATH
+  GROOMING
+  EXAM
+  SURGERY
+  RETURN
+  WHATSAPP @map("WHATSAPP_MESSAGE")
+  NOTE @map("OBSERVATION")
+  PHOTO @map("PHOTO_UPLOAD")
+  RETENTION
+  OTHER
+}
+
+enum CustomerRetentionStatus {
+  ACTIVE
+  ATTENTION
+  INACTIVE
+  LOST
+}
+
+enum ReturnCampaignLogStatus {
+  QUEUED
+  SENT
+  FAILED
+  RESPONDED
+  SCHEDULED
+}
+
 model Business {
   id                  String           @id @default(cuid())
   name                String
   slug                String           @unique
   whatsappPhone       String?
+  address             String?
+  logoUrl             String?
   timezone            String           @default("America/Sao_Paulo")
   primaryColor        String           @default("#143C8C")
   accentColor         String           @default("#2FA772")
@@ -106,9 +138,29 @@ model Business {
   reminders           Reminder[]
   reminderSettings    ReminderSettings?
   campaigns           Campaign[]
+  customerRetentions  CustomerRetention[]
+  returnCampaignLogs  ReturnCampaignLog[]
   aiLogs              AILog[]
   whatsappLogs        WhatsAppLog[]
   webhookCredentials  WebhookCredential?
+  onboardingProgress  OnboardingProgress?
+  petTimelineEvents   PetTimelineEvent[]
+}
+
+model OnboardingProgress {
+  id                  String      @id @default(cuid())
+  businessId          String      @unique
+  business            Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  currentStep         Int         @default(1)
+  clinicCompleted     Boolean     @default(false)
+  professionalsCompleted Boolean  @default(false)
+  servicesCompleted   Boolean     @default(false)
+  whatsappCompleted   Boolean     @default(false)
+  firstAppointmentCompleted Boolean @default(false)
+  completed           Boolean     @default(false)
+  completedAt         DateTime?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
 }
 
 model User {
@@ -125,6 +177,7 @@ model User {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   sessions       Session[]
+  petTimelineEvents PetTimelineEvent[]
 }
 
 model Session {
@@ -161,6 +214,9 @@ model Customer {
   pets           Pet[]
   conversations  Conversation[]
   appointments   Appointment[]
+  timelineEvents PetTimelineEvent[]
+  retentions     CustomerRetention[]
+  returnCampaignLogs ReturnCampaignLog[]
 
   @@index([businessId, fullName])
 }
@@ -184,8 +240,82 @@ model Pet {
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
   appointments      Appointment[]
+  timelineEvents    PetTimelineEvent[]
+  retentions         CustomerRetention[]
+  returnCampaignLogs ReturnCampaignLog[]
 
   @@index([businessId, name])
+}
+
+model PetTimelineEvent {
+  id                String               @id @default(cuid())
+  businessId        String
+  business          Business             @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  petId             String
+  pet               Pet                  @relation(fields: [petId], references: [id], onDelete: Cascade)
+  customerId        String?
+  customer          Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  appointmentId     String?
+  appointment       Appointment?         @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  type              PetTimelineEventType
+  title             String
+  description       String?
+  eventDate         DateTime
+  createdByUserId   String?
+  createdByUser     User?                @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  metadata          Json?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@index([businessId, petId, eventDate])
+  @@index([businessId, type])
+  @@index([businessId, appointmentId])
+}
+
+model CustomerRetention {
+  id                String                   @id @default(cuid())
+  businessId        String
+  business          Business                 @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customerId        String
+  customer          Customer                 @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  petId             String
+  pet               Pet                      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  lastVisitAt       DateTime?
+  daysInactive      Int
+  score             Int
+  status            CustomerRetentionStatus  @default(ACTIVE)
+  campaignLogs      ReturnCampaignLog[]
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  @@unique([businessId, customerId, petId])
+  @@index([businessId, status, daysInactive])
+}
+
+model ReturnCampaignLog {
+  id                String                    @id @default(cuid())
+  businessId        String
+  business          Business                  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customerId        String
+  customer          Customer                  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  petId             String
+  pet               Pet                       @relation(fields: [petId], references: [id], onDelete: Cascade)
+  retentionId       String?
+  retention         CustomerRetention?        @relation(fields: [retentionId], references: [id], onDelete: SetNull)
+  status            ReturnCampaignLogStatus   @default(QUEUED)
+  message           String
+  externalId        String?
+  sentAt            DateTime?
+  respondedAt       DateTime?
+  scheduledAt       DateTime?
+  errorMessage      String?
+  createdBy         String?
+  metadata          Json?
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+
+  @@index([businessId, status, createdAt])
+  @@index([businessId, customerId, petId])
 }
 
 model Professional {
@@ -247,6 +377,7 @@ model Appointment {
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
   reminders         Reminder[]
+  timelineEvents    PetTimelineEvent[]
 
   @@index([businessId, startsAt])
   @@index([professionalId, startsAt, endsAt])

@@ -18,6 +18,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatCurrencyCents, formatProfessionalStatus, formatRole, formatServiceStatus } from "@/lib/format";
+import { requireRole } from "@/server/auth/guards";
 import { requireBusiness } from "@/server/auth/session";
 import { getBusinessOptions } from "@/server/data/business";
 import { listProfessionals, listServices } from "@/server/data/crud";
@@ -39,6 +40,7 @@ export default async function ProfessionalsPage({
 }: {
   searchParams: Promise<{ professionalEdit?: string; serviceEdit?: string }>;
 }) {
+  await requireRole(["ADMIN"]);
   const business = await requireBusiness();
   const [{ professionals: professionalOptions }, professionals, services] = await Promise.all([
     getBusinessOptions(business.id),

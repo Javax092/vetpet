@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VetFlow",
+  title: "VetPet",
   description: "Plataforma SaaS premium para operacao veterinaria com IA e WhatsApp."
 };
 

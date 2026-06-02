@@ -1,12 +1,12 @@
 import OpenAI from "openai";
 
 import { env } from "@/lib/env";
-import { findAvailableSlots } from "@/server/domain/appointments";
+import { getAvailableAppointmentSlots } from "@/server/data/availability";
 
 const client = env.OPENAI_API_KEY ? new OpenAI({ apiKey: env.OPENAI_API_KEY }) : null;
 
 const policy = [
-  "Voce opera o VetFlow para clinicas veterinarias.",
+  "Voce opera o VetPet para clinicas veterinarias.",
   "Nunca invente horario.",
   "Nunca confirme agendamento sem validar disponibilidade.",
   "Nunca confirme horario ocupado.",
@@ -32,19 +32,43 @@ export async function classifyIntent(message: string) {
   return { intent, confidence: 0.8 };
 }
 
-export async function buildSchedulingReply(message: string) {
-  const slots = findAvailableSlots({
-    requestedDate: "2026-05-26",
-    durationMinutes: 40,
-    existing: [
-      { startsAt: new Date("2026-05-26T09:00:00"), endsAt: new Date("2026-05-26T09:40:00") },
-      { startsAt: new Date("2026-05-26T11:00:00"), endsAt: new Date("2026-05-26T11:40:00") }
-    ],
-    openingHour: 8,
-    closingHour: 18
+export async function buildSchedulingReply({
+  businessId,
+  message,
+  requestedDate,
+  serviceId,
+  professionalId
+}: {
+  businessId: string;
+  message: string;
+  requestedDate?: string;
+  serviceId?: string;
+  professionalId?: string;
+}) {
+  if (!requestedDate || !serviceId) {
+    return {
+      context: message,
+      suggestions: [],
+      reply: "Para sugerir horarios com seguranca, preciso que a data e o servico estejam definidos. Nao vou sugerir horarios sem validar a agenda real."
+    };
+  }
+
+  const slots = await getAvailableAppointmentSlots(businessId, {
+    requestedDate,
+    serviceId,
+    professionalId
   });
 
   const firstSlots = slots.slice(0, 3).map((slot) => slot.startsAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
+
+  if (firstSlots.length === 0) {
+    return {
+      context: message,
+      suggestions: [],
+      reply: "Nao encontrei horarios livres para essa data e servico. Posso verificar outra data ou encaminhar para atendimento humano."
+    };
+  }
+
   return {
     context: message,
     suggestions: firstSlots,

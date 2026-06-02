@@ -3,6 +3,7 @@ import {
   CalendarRange,
   ChartSpline,
   ClipboardList,
+  Repeat2,
   LayoutDashboard,
   MessageCircleMore,
   PawPrint,
@@ -17,6 +18,7 @@ export const navigation = [
   { label: "OPERACAO", items: [
     { id: "operation-dashboard", href: "/dashboard", label: "Painel da Clínica", icon: LayoutDashboard },
     { id: "operation-agenda", href: "/agenda", label: "Agenda", icon: CalendarRange },
+    { id: "operation-return", href: "/retorno", label: "Retorno Automático", icon: Repeat2 },
     { id: "operation-services", href: "/servicos", label: "Atendimento", icon: ClipboardList },
     { id: "operation-whatsapp", href: "/whatsapp", label: "Central de Atendimento", icon: MessageCircleMore }
   ] },

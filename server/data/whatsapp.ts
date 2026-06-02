@@ -3,6 +3,7 @@ import { MessageDirection, MessageStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/server/errors";
 import { sendWhatsAppMessageWithConfig, testWhatsAppConnection } from "@/server/integrations/whatsapp-client";
+import { decryptSecret, encryptSecret, isEncryptedSecret } from "@/server/security/secret-box";
 import { whatsappConfigSchema, whatsappTestMessageSchema } from "@/server/validation/whatsapp";
 
 type LogStatus = "success" | "warning" | "error";
@@ -112,10 +113,11 @@ export async function getWhatsAppWorkspace(businessId: string) {
     business.whatsappLogs.find((log) => ["connection_test_succeeded", "connection_test_failed", "test_message_sent", "test_message_failed"].includes(log.event))
     ?? business.whatsappLogs[0]
     ?? null;
+  const accessToken = decryptSecret(business.webhookCredentials?.accessToken);
   const status = detectStatus({
     clinicPhone: business.whatsappPhone,
     phoneNumberId: business.webhookCredentials?.phoneNumberId ?? null,
-    accessToken: business.webhookCredentials?.accessToken ?? null,
+    accessToken,
     verifyToken: business.webhookCredentials?.verifyToken ?? null,
     hasAppSecret: Boolean(business.webhookCredentials?.appSecret),
     lastLog: lastRelevantLog
@@ -132,7 +134,7 @@ export async function getWhatsAppWorkspace(businessId: string) {
       },
       {
         label: "Credenciais Meta",
-        done: Boolean(business.webhookCredentials?.phoneNumberId && business.webhookCredentials?.accessToken),
+        done: Boolean(business.webhookCredentials?.phoneNumberId && accessToken),
         helper: business.webhookCredentials?.phoneNumberId ? "Phone Number ID e token salvos." : "Preencha Phone Number ID e Access Token."
       },
       {
@@ -147,7 +149,7 @@ export async function getWhatsAppWorkspace(businessId: string) {
       }
     ],
     webhookUrl: `${process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || "http://localhost:3000"}/api/webhooks/whatsapp?business=${business.slug}`,
-    maskedAccessToken: maskToken(business.webhookCredentials?.accessToken),
+    maskedAccessToken: maskToken(accessToken),
     config: {
       clinicPhone: business.whatsappPhone ?? "",
       phoneNumberId: business.webhookCredentials?.phoneNumberId ?? "",
@@ -178,11 +180,18 @@ export async function saveWhatsAppConfig(businessId: string, input: unknown) {
   const current = await prisma.webhookCredential.findUnique({
     where: { businessId }
   });
-  const accessToken = parsed.accessToken?.trim() || current?.accessToken || "";
+  const currentAccessToken = decryptSecret(current?.accessToken);
+  const accessToken = parsed.accessToken?.trim() || currentAccessToken || "";
 
   if (!accessToken || accessToken.length < 20) {
     throw new AppError("Informe um Access Token valido.", 400);
   }
+
+  const encryptedAccessToken = parsed.accessToken?.trim()
+    ? encryptSecret(accessToken)
+    : current?.accessToken && isEncryptedSecret(current.accessToken)
+      ? current.accessToken
+      : encryptSecret(accessToken);
 
   const result = await prisma.$transaction(async (tx) => {
     const business = await tx.business.update({
@@ -194,14 +203,14 @@ export async function saveWhatsAppConfig(businessId: string, input: unknown) {
       where: { businessId },
       update: {
         phoneNumberId: parsed.phoneNumberId,
-        accessToken,
+        accessToken: encryptedAccessToken,
         verifyToken: parsed.verifyToken,
         appSecret: parsed.appSecret
       },
       create: {
         businessId,
         phoneNumberId: parsed.phoneNumberId,
-        accessToken,
+        accessToken: encryptedAccessToken,
         verifyToken: parsed.verifyToken,
         appSecret: parsed.appSecret
       }
@@ -234,7 +243,7 @@ async function getRuntimeConfigOrThrow(businessId: string) {
   const config = {
     clinicPhone: business.whatsappPhone,
     phoneNumberId: business.webhookCredentials?.phoneNumberId,
-    accessToken: business.webhookCredentials?.accessToken,
+    accessToken: decryptSecret(business.webhookCredentials?.accessToken),
     verifyToken: business.webhookCredentials?.verifyToken,
     appSecret: business.webhookCredentials?.appSecret
   };

@@ -8,22 +8,31 @@ import {
   ServiceStatus,
   UserRole
 } from "@prisma/client";
+import { loadEnvConfig } from "@next/env";
 
-import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/server/auth/password";
 
-const defaultAdminEmail = env.ADMIN_DEFAULT_EMAIL ?? "admin@vetflow.local";
-const defaultAdminPassword = env.ADMIN_DEFAULT_PASSWORD ?? "VetFlow123!";
+loadEnvConfig(process.cwd());
+
+const localAdminEmail = "admin@vetpet.local";
+const localAdminPassword = "VetPet123!";
+const isProduction = process.env.NODE_ENV === "production";
+const defaultAdminEmail = isProduction ? process.env.ADMIN_DEFAULT_EMAIL : localAdminEmail;
+const defaultAdminPassword = isProduction ? process.env.ADMIN_DEFAULT_PASSWORD : localAdminPassword;
 
 function assertSeedEnv() {
-  if (process.env.NODE_ENV === "production" && (!env.ADMIN_DEFAULT_EMAIL || !env.ADMIN_DEFAULT_PASSWORD)) {
+  if (isProduction && (!defaultAdminEmail || !defaultAdminPassword)) {
     throw new Error("ADMIN_DEFAULT_EMAIL e ADMIN_DEFAULT_PASSWORD sao obrigatorios em producao.");
   }
 }
 
 async function main() {
   assertSeedEnv();
+  if (!defaultAdminEmail || !defaultAdminPassword) {
+    throw new Error("Credenciais de seed indisponiveis.");
+  }
+
   const passwordHash = await hashPassword(defaultAdminPassword);
   const now = new Date();
   const todayAt = (hour: number, minute: number) => {
@@ -33,16 +42,41 @@ async function main() {
   };
 
   const business = await prisma.business.upsert({
-    where: { slug: "vetflow-clinic" },
+    where: { slug: "vetpet-clinic" },
     update: {
-      name: "VetFlow Clinic",
+      name: "VetPet Clinic",
       whatsappPhone: "+55 92 99999-0000"
     },
     create: {
-      name: "VetFlow Clinic",
-      slug: "vetflow-clinic",
+      name: "VetPet Clinic",
+      slug: "vetpet-clinic",
       whatsappPhone: "+55 92 99999-0000",
       timezone: "America/Manaus"
+    }
+  });
+
+  await prisma.onboardingProgress.upsert({
+    where: { businessId: business.id },
+    update: {
+      currentStep: 6,
+      clinicCompleted: true,
+      professionalsCompleted: true,
+      servicesCompleted: true,
+      whatsappCompleted: true,
+      firstAppointmentCompleted: true,
+      completed: true,
+      completedAt: now
+    },
+    create: {
+      businessId: business.id,
+      currentStep: 6,
+      clinicCompleted: true,
+      professionalsCompleted: true,
+      servicesCompleted: true,
+      whatsappCompleted: true,
+      firstAppointmentCompleted: true,
+      completed: true,
+      completedAt: now
     }
   });
 
@@ -50,14 +84,14 @@ async function main() {
     where: { email: defaultAdminEmail.toLowerCase() },
     update: {
       businessId: business.id,
-      fullName: "VetFlow Admin",
+      fullName: "VetPet Admin",
       passwordHash,
       role: UserRole.ADMIN,
       isActive: true
     },
     create: {
       businessId: business.id,
-      fullName: "VetFlow Admin",
+      fullName: "VetPet Admin",
       email: defaultAdminEmail.toLowerCase(),
       passwordHash,
       role: UserRole.ADMIN
@@ -65,7 +99,7 @@ async function main() {
   });
 
   await prisma.user.upsert({
-    where: { email: "atendimento@vetflow.local" },
+    where: { email: "atendimento@vetpet.local" },
     update: {
       businessId: business.id,
       fullName: "Julia Atendimento",
@@ -75,7 +109,7 @@ async function main() {
     create: {
       businessId: business.id,
       fullName: "Julia Atendimento",
-      email: "atendimento@vetflow.local",
+      email: "atendimento@vetpet.local",
       passwordHash,
       role: UserRole.ATTENDANT
     }
@@ -154,9 +188,9 @@ async function main() {
   ));
 
   const customers = await Promise.all([
-    { id: "cus-marina", fullName: "Marina Costa", phone: "+55 92 99991-8821", email: "marina@vetflow.local", city: "Manaus", state: "AM" },
-    { id: "cus-ricardo", fullName: "Ricardo Azevedo", phone: "+55 92 99902-1122", email: "ricardo@vetflow.local", city: "Manaus", state: "AM" },
-    { id: "cus-fernanda", fullName: "Fernanda Alves", phone: "+55 92 99955-6621", email: "fernanda@vetflow.local", city: "Manaus", state: "AM" }
+    { id: "cus-marina", fullName: "Marina Costa", phone: "+55 92 99991-8821", email: "marina@vetpet.local", city: "Manaus", state: "AM" },
+    { id: "cus-ricardo", fullName: "Ricardo Azevedo", phone: "+55 92 99902-1122", email: "ricardo@vetpet.local", city: "Manaus", state: "AM" },
+    { id: "cus-fernanda", fullName: "Fernanda Alves", phone: "+55 92 99955-6621", email: "fernanda@vetpet.local", city: "Manaus", state: "AM" }
   ].map((customer) =>
     prisma.customer.upsert({
       where: { id: customer.id },

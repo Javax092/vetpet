@@ -8,6 +8,7 @@ import {
 
 import { prisma } from "@/lib/prisma";
 import { scheduleAppointmentReminders, syncAppointmentReminderState } from "@/server/data/reminders";
+import { createTimelineEventFromAppointment } from "@/server/data/pet-timeline";
 import { AppError } from "@/server/errors";
 import { assertAppointmentWindow } from "@/server/domain/schedule";
 import { appointmentSchema } from "@/server/validation/appointment";
@@ -221,17 +222,18 @@ export async function createTutorWithPetRecord(businessId: string, input: unknow
         throw new AppError("Servico indisponivel para agendamento.", 409);
       }
 
-      const professional = parsed.appointment.professionalId
+      const effectiveProfessionalId = parsed.appointment.professionalId ?? service.professionalId ?? undefined;
+      const professional = effectiveProfessionalId
         ? await tx.professional.findFirst({
             where: {
-              id: parsed.appointment.professionalId,
+              id: effectiveProfessionalId,
               businessId,
               status: ProfessionalStatus.ACTIVE
             }
           })
         : null;
 
-      if (parsed.appointment.professionalId && !professional) {
+      if (effectiveProfessionalId && !professional) {
         throw new AppError("Profissional indisponivel para este atendimento.", 409);
       }
 
@@ -247,7 +249,7 @@ export async function createTutorWithPetRecord(businessId: string, input: unknow
         businessId,
         startsAt,
         endsAt,
-        professionalId: professional?.id
+        professionalId: effectiveProfessionalId
       });
 
       appointment = await tx.appointment.create({
@@ -256,7 +258,7 @@ export async function createTutorWithPetRecord(businessId: string, input: unknow
           customerId: customer.id,
           petId: pet.id,
           serviceId: service.id,
-          professionalId: professional?.id,
+          professionalId: effectiveProfessionalId,
           startsAt,
           endsAt,
           status: parsed.appointment.status,
@@ -281,6 +283,7 @@ export async function createTutorWithPetRecord(businessId: string, input: unknow
   });
 
   if (result.appointment) {
+    await createTimelineEventFromAppointment(businessId, result.appointment.id, "created");
     await scheduleAppointmentReminders(businessId, result.appointment.id);
   }
 
@@ -425,17 +428,21 @@ export async function saveAppointment(businessId: string, input: unknown, appoin
   if (!customer || !pet || !service) {
     throw new AppError("Relacionamentos do agendamento invalidos.", 404);
   }
+  if (pet.customerId !== customer.id) {
+    throw new AppError("Este pet nao pertence ao tutor selecionado.", 409);
+  }
   if (parsed.professionalId && !professional) {
     throw new AppError("Profissional nao encontrado para esta empresa.", 404);
   }
 
   const startsAt = new Date(parsed.startsAt);
   const endsAt = new Date(startsAt.getTime() + service.durationMinutes * 60_000);
+  const effectiveProfessionalId = parsed.professionalId ?? service.professionalId ?? undefined;
   await assertAppointmentWindow({
     businessId,
     startsAt,
     endsAt,
-    professionalId: parsed.professionalId,
+    professionalId: effectiveProfessionalId,
     ignoreAppointmentId: appointmentId
   });
 
@@ -445,6 +452,7 @@ export async function saveAppointment(businessId: string, input: unknown, appoin
     where: { id: appointmentId ?? "create-appointment-placeholder" },
     update: {
       ...parsed,
+      professionalId: effectiveProfessionalId,
       startsAt,
       endsAt,
       priceCents: service.priceCents
@@ -452,6 +460,7 @@ export async function saveAppointment(businessId: string, input: unknown, appoin
     create: {
       businessId,
       ...parsed,
+      professionalId: effectiveProfessionalId,
       startsAt,
       endsAt,
       priceCents: service.priceCents
@@ -459,6 +468,7 @@ export async function saveAppointment(businessId: string, input: unknown, appoin
   });
 
   await scheduleAppointmentReminders(businessId, appointment.id);
+  await createTimelineEventFromAppointment(businessId, appointment.id, appointmentId ? "updated" : "created");
   return appointment;
 }
 
@@ -469,6 +479,11 @@ export async function setAppointmentStatus(businessId: string, appointmentId: st
     data: { status }
   });
   await syncAppointmentReminderState(businessId, appointmentId, status);
+  await createTimelineEventFromAppointment(
+    businessId,
+    appointmentId,
+    status === AppointmentStatus.COMPLETED ? "completed" : "updated"
+  );
   return appointment;
 }
 

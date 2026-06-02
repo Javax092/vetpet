@@ -87,6 +87,11 @@ export async function destroySession() {
       });
     }
   }
+  await clearSessionCookie();
+}
+
+export async function clearSessionCookie() {
+  const store = await cookies();
   store.delete(SESSION_COOKIE);
 }
 
@@ -112,7 +117,6 @@ export async function getSession() {
     });
 
     if (!dbSession || dbSession.expiresAt < new Date() || dbSession.tokenHash !== hashToken(opaqueToken) || !dbSession.user.isActive) {
-      store.delete(SESSION_COOKIE);
       return null;
     }
 
@@ -130,7 +134,6 @@ export async function getSession() {
       business: dbSession.business
     };
   } catch {
-    store.delete(SESSION_COOKIE);
     return null;
   }
 }

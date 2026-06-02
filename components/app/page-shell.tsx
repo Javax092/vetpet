@@ -32,7 +32,7 @@ export async function PageShell({
           <Topbar
             title={title}
             subtitle={subtitle}
-            userName={session?.user.fullName ?? "VetFlow"}
+            userName={session?.user.fullName ?? "VetPet"}
             roleLabel={session?.user.role ?? "ADMIN"}
             cockpitStats={cockpitStats}
             logoutAction={logoutAction}

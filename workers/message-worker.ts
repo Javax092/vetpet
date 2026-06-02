@@ -8,7 +8,7 @@ async function startMessageWorker() {
   const connection = getBullConnectionOptions();
 
   if (!status.online || !connection) {
-    console.warn("VetFlow message worker pausado: automacoes indisponiveis.");
+    console.warn("VetPet message worker pausado: automacoes indisponiveis.");
     return;
   }
 
@@ -24,10 +24,10 @@ async function startMessageWorker() {
   );
 
   worker.on("error", (error) => {
-    console.warn("VetFlow message worker pausado:", error.message);
+    console.warn("VetPet message worker pausado:", error.message);
   });
 
-  console.log("VetFlow message worker online");
+  console.log("VetPet message worker online");
 }
 
 void startMessageWorker();

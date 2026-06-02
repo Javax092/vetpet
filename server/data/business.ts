@@ -1,6 +1,7 @@
 import { ServiceStatus } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import type { UserRole } from "@prisma/client";
 
 export async function getBusinessOptions(businessId: string) {
   const [customers, pets, professionals, services] = await Promise.all([
@@ -11,4 +12,21 @@ export async function getBusinessOptions(businessId: string) {
   ]);
 
   return { customers, pets, professionals, services };
+}
+
+export async function getProfessionalScopeForUser(businessId: string, user: { fullName: string; role: UserRole }) {
+  if (user.role !== "PROFESSIONAL") {
+    return null;
+  }
+
+  return prisma.professional.findFirst({
+    where: {
+      businessId,
+      fullName: {
+        equals: user.fullName,
+        mode: "insensitive"
+      }
+    },
+    select: { id: true, fullName: true }
+  });
 }

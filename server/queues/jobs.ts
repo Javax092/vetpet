@@ -1,4 +1,4 @@
-import { getAIQueue, getMessageQueue, getReminderQueue } from "@/server/queues";
+import { getAIQueue, getMessageQueue, getReminderQueue, getReturnCampaignQueue } from "@/server/queues";
 
 export async function enqueueOutgoingMessage(payload: Record<string, unknown>) {
   try {
@@ -28,6 +28,19 @@ export async function enqueueReminder(payload: Record<string, unknown>, delayMs:
             typeof payload.reminderId === "string" && typeof payload.scheduledFor === "string"
               ? `reminder:${payload.reminderId}:${payload.scheduledFor}`
               : undefined
+        })
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function enqueueReturnCampaign(payload: Record<string, unknown>) {
+  try {
+    const queue = getReturnCampaignQueue();
+    return queue
+      ? queue.add("send-return-campaign", payload, {
+          jobId: typeof payload.logId === "string" ? `return:${payload.logId}` : undefined
         })
       : null;
   } catch {

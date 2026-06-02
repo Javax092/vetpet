@@ -7,6 +7,7 @@ import { recordWhatsAppLog } from "@/server/data/whatsapp";
 import { AppError } from "@/server/errors";
 import { sendWhatsAppMessageWithConfig } from "@/server/integrations/whatsapp-client";
 import { enqueueReminder } from "@/server/queues/jobs";
+import { decryptSecret } from "@/server/security/secret-box";
 import { reminderSettingsSchema, type ReminderSettingsInput } from "@/server/validation/reminders";
 
 const DEFAULT_TEMPLATE_24H =
@@ -21,7 +22,7 @@ const PREVIEW_SAMPLE = {
   servico: "Consulta dermatologica",
   data: "28/05/2026",
   hora: "09:30",
-  clinica_nome: "VetFlow Centro"
+  clinica_nome: "VetPet Centro"
 };
 
 type ReminderSettingsSnapshot = {
@@ -64,9 +65,9 @@ function hydrateReminderSettings(
 
 function hasReminderTransportConfig(context: AppointmentReminderContext) {
   return Boolean(
-    context.business.whatsappPhone &&
+      context.business.whatsappPhone &&
       context.business.webhookCredentials?.phoneNumberId &&
-      context.business.webhookCredentials?.accessToken &&
+      decryptSecret(context.business.webhookCredentials?.accessToken) &&
       context.business.webhookCredentials?.verifyToken
   );
 }
@@ -352,7 +353,7 @@ export async function getReminderWorkspace(businessId: string) {
         reminderSettings: true
       }
     }),
-    getSystemHealth(),
+    getSystemHealth(businessId),
     prisma.reminder.findMany({
       where: { businessId },
       orderBy: [{ sentAt: "desc" }, { scheduledFor: "asc" }],
@@ -385,9 +386,9 @@ export async function getReminderWorkspace(businessId: string) {
 
   const settings = hydrateReminderSettings(business.reminderSettings);
   const transportReady = Boolean(
-    business.whatsappPhone &&
+      business.whatsappPhone &&
       business.webhookCredentials?.phoneNumberId &&
-      business.webhookCredentials?.accessToken &&
+      decryptSecret(business.webhookCredentials?.accessToken) &&
       business.webhookCredentials?.verifyToken
   );
   const automationStatus =
@@ -412,7 +413,7 @@ export async function getReminderWorkspace(businessId: string) {
     {
       label: "Automacao ativa",
       done: settings.automationEnabled,
-      helper: settings.automationEnabled ? "Novos agendamentos entram no fluxo de lembretes." : "Enquanto estiver inativa, o VetFlow nao agenda novos disparos."
+      helper: settings.automationEnabled ? "Novos agendamentos entram no fluxo de lembretes." : "Enquanto estiver inativa, o VetPet nao agenda novos disparos."
     },
     {
       label: "Motor de lembretes saudável",
@@ -709,9 +710,14 @@ export async function processReminderJob(input: { reminderId: string; scheduledF
   });
 
   try {
+    const accessToken = decryptSecret(business.webhookCredentials!.accessToken);
+    if (!accessToken) {
+      throw new AppError("Token do WhatsApp indisponivel para envio.", 500, false);
+    }
+
     const result = await sendWhatsAppMessageWithConfig({
       phoneNumberId: business.webhookCredentials!.phoneNumberId!,
-      accessToken: business.webhookCredentials!.accessToken!,
+      accessToken,
       to: payload.to,
       body: payload.body
     });

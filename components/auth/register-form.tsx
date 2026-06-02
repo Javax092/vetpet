@@ -87,7 +87,7 @@ export function RegisterForm() {
         <Field label="Nome da clinica">
           <TextInput
             name="workspaceName"
-            placeholder="Clinica VetFlow"
+            placeholder="Clinica VetPet"
             autoComplete="organization"
             required
           />

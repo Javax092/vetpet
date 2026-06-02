@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 
 import { env } from "@/lib/env";
 import { getRedisStatus } from "@/server/queues";
+import { decryptSecret } from "@/server/security/secret-box";
 
 async function canQueryDatabase() {
   try {
@@ -12,10 +13,40 @@ async function canQueryDatabase() {
   }
 }
 
-export async function getSystemHealth() {
-  const [databaseOnline, redis] = await Promise.all([canQueryDatabase(), getRedisStatus()]);
+function tryDecryptWorkspaceToken(value?: string | null) {
+  try {
+    return decryptSecret(value);
+  } catch {
+    return null;
+  }
+}
 
-  const whatsappConfigured = Boolean(env.WHATSAPP_ACCESS_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID && env.WHATSAPP_VERIFY_TOKEN);
+export async function getSystemHealth(businessId?: string) {
+  const [databaseOnline, redis] = await Promise.all([canQueryDatabase(), getRedisStatus()]);
+  const workspaceCredentials = businessId
+    ? await prisma.business.findUnique({
+        where: { id: businessId },
+        select: {
+          whatsappPhone: true,
+          webhookCredentials: {
+            select: {
+              phoneNumberId: true,
+              accessToken: true,
+              verifyToken: true
+            }
+          }
+        }
+      })
+    : null;
+
+  const workspaceAccessToken = tryDecryptWorkspaceToken(workspaceCredentials?.webhookCredentials?.accessToken);
+  const whatsappConfigured = Boolean(
+    (workspaceCredentials?.whatsappPhone &&
+      workspaceCredentials.webhookCredentials?.phoneNumberId &&
+      workspaceAccessToken &&
+      workspaceCredentials.webhookCredentials?.verifyToken) ||
+      (env.WHATSAPP_ACCESS_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID && env.WHATSAPP_VERIFY_TOKEN)
+  );
   const openAIConfigured = Boolean(env.OPENAI_API_KEY);
 
   return {
@@ -45,10 +76,10 @@ export async function getSystemHealth() {
       value: openAIConfigured ? env.OPENAI_MODEL : "Configure OPENAI_API_KEY para ativar"
     },
     webhook: {
-      configured: Boolean(env.WHATSAPP_VERIFY_TOKEN),
-      online: Boolean(env.WHATSAPP_VERIFY_TOKEN),
-      label: env.WHATSAPP_VERIFY_TOKEN ? "Configurado" : "Nao configurado",
-      value: env.WHATSAPP_VERIFY_TOKEN ? "Token de verificacao presente" : "Defina WHATSAPP_VERIFY_TOKEN"
+      configured: Boolean(workspaceCredentials?.webhookCredentials?.verifyToken || env.WHATSAPP_VERIFY_TOKEN),
+      online: Boolean(workspaceCredentials?.webhookCredentials?.verifyToken || env.WHATSAPP_VERIFY_TOKEN),
+      label: workspaceCredentials?.webhookCredentials?.verifyToken || env.WHATSAPP_VERIFY_TOKEN ? "Configurado" : "Nao configurado",
+      value: workspaceCredentials?.webhookCredentials?.verifyToken || env.WHATSAPP_VERIFY_TOKEN ? "Token de verificacao presente" : "Defina WHATSAPP_VERIFY_TOKEN"
     }
   };
 }

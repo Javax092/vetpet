@@ -1,10 +1,10 @@
-# VetFlow
+# VetPet
 
 Plataforma SaaS premium para operacao veterinaria com agendamento inteligente, WhatsApp Cloud API, IA, Prisma, PostgreSQL, Redis e BullMQ.
 
 ## Arquitetura
 
-- `app/`: frontend e API routes em Next.js 15.
+- `app/`: frontend e API routes em Next.js 16.
 - `components/`: shell premium, dashboard operacional, agenda e configuracoes.
 - `server/ai`: regras e orquestracao da IA com guardrails de agenda.
 - `server/domain`: logica de dominio, como sugestao de horarios sem conflito.
@@ -16,7 +16,7 @@ Plataforma SaaS premium para operacao veterinaria com agendamento inteligente, W
 
 ## Modulos cobertos
 
-- Auth, middleware por role e recuperacao de senha.
+- Auth com senha hash, sessao persistida e cookie HTTP-only.
 - Dashboard operacional com metricas, agenda, conversas e filas.
 - Clientes, pets, profissionais, servicos, agenda, WhatsApp, IA, relatorios e configuracoes.
 - Webhook WhatsApp, envio de mensagens, automacoes e filas.
@@ -28,18 +28,19 @@ Plataforma SaaS premium para operacao veterinaria com agendamento inteligente, W
 2. Copie `.env.example` para `.env`
 3. Gere o Prisma Client: `npx prisma generate`
 4. Rode a aplicacao: `npm run dev`
-5. Redis e BullMQ são opcionais em desenvolvimento. Sem `REDIS_URL`, o VetFlow abre normalmente e mostra "Recursos automáticos indisponíveis" para mensagens e lembretes.
+5. Redis e BullMQ são opcionais em desenvolvimento. Sem `REDIS_URL`, o VetPet abre normalmente e mostra "Recursos automáticos indisponíveis" para mensagens e lembretes.
 6. Para ativar Redis local:
-   - Docker: `docker run --name vetflow-redis -p 6379:6379 -d redis:7`
+   - Docker: `docker run --name vetpet-redis -p 6379:6379 -d redis:7`
    - Depois defina `REDIS_URL=redis://localhost:6379` no `.env`
 7. Em paralelo, rode workers se necessario:
    - `npm run worker:messages`
    - `npm run worker:reminders`
    - `npm run worker:ai`
 
-## Proximos passos recomendados
+## Observacoes de producao
 
-- Conectar auth real com hash de senha e sessao.
-- Persistir CRUDs e dashboards com Prisma.
-- Adicionar uploads de foto dos pets e anexos clinicos.
-- Integrar observabilidade, testes e monitoramento BullMQ.
+- Defina `SESSION_SECRET` forte em producao.
+- Defina `WHATSAPP_ENCRYPTION_KEY` com pelo menos 32 caracteres antes de salvar credenciais do WhatsApp.
+- Relatorios exibem apenas dados reais do banco; ambientes vazios mostram estado vazio.
+- Redis e workers sao necessarios para disparos automaticos de lembretes.
+- Adicionar uploads de foto dos pets, anexos clinicos, billing e observabilidade antes de escalar comercialmente.

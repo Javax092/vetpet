@@ -1,25 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-
-import { findAvailableSlots } from "@/server/domain/appointments";
-import { requireApiSession, apiErrorResponse } from "@/server/http";
 import { z } from "zod";
 
-const schema = z.object({ requestedDate: z.string(), durationMinutes: z.number().min(10).max(300) });
+import { getAvailableAppointmentSlots } from "@/server/data/availability";
+import { apiErrorResponse, requireApiRole } from "@/server/http";
+
+const schema = z.object({
+  requestedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe uma data no formato YYYY-MM-DD."),
+  serviceId: z.string().trim().min(1, "Informe o servico."),
+  professionalId: z.string().trim().min(1).optional()
+});
 
 export async function POST(request: NextRequest) {
   try {
-    await requireApiSession();
+    const session = await requireApiRole(["ADMIN", "ATTENDANT", "PROFESSIONAL"]);
     const input = schema.parse(await request.json());
-    const suggestions = findAvailableSlots({
-      requestedDate: input.requestedDate,
-      durationMinutes: input.durationMinutes,
-      openingHour: 8,
-      closingHour: 18,
-      existing: [
-        { startsAt: new Date(`${input.requestedDate}T09:00:00`), endsAt: new Date(`${input.requestedDate}T09:40:00`) },
-        { startsAt: new Date(`${input.requestedDate}T14:00:00`), endsAt: new Date(`${input.requestedDate}T15:00:00`) }
-      ]
-    });
+    const suggestions = await getAvailableAppointmentSlots(session.business.id, input);
 
     return NextResponse.json({
       availableSlots: suggestions.map((slot) => ({
